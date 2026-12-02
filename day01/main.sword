@@ -1,0 +1,60 @@
+import "std/io"
+import "std/os"
+import "std/fs"
+import "std/mem"
+import "std/collections"
+
+error Usage = "usage: day01 <input>"
+error TooFew = "fewer than three distinct IDs"
+
+struct Seen {
+    id u64
+    count u64
+}
+
+func more(a Seen, b Seen) bool {
+    return a.count > b.count
+}
+
+func main() !void {
+    mut room := [4]string{}
+    args := os.Args(room[..])
+    if args.len < 2 {
+        return error.Usage
+    }
+
+    mut sys := mem.NewSystem()
+    text := try fs.ReadAll(args[1], &sys)
+
+    // One ID per line, but any run of digits counts.
+    mut counts := try collections.NewMapOf[u64, u64](&sys, 1024)
+    mut n u64 = 0
+    mut inNumber := false
+    for i in 0..text.len + 1 {
+        if i < text.len && text[i] >= 48 && text[i] <= 57 {
+            n = n * 10 + u64(text[i] - 48)
+            inNumber = true
+        } else if inNumber {
+            try counts.Set(n, (counts.Get(n) orelse 0) + 1)
+            n = 0
+            inNumber = false
+        }
+    }
+
+    mut seen := mem.Alloc[Seen](&sys, counts.Len()) orelse return error.OutOfMemory
+    mut k u64 = 0
+    for s in 0..counts.Slots() {
+        if id := counts.KeyAt(s) {
+            seen[k] = Seen{id: id, count: counts.ValueAt(s)}
+            k += 1
+        }
+    }
+    if k < 3 {
+        return error.TooFew
+    }
+
+    // Most common first: part 1 reads the front, part 2 the back.
+    collections.Sort[Seen](seen, more)
+    try io.Printf("{}\n", seen[0].id * seen[1].id * seen[2].id)
+    try io.Printf("{}\n", seen[k - 1].id * seen[k - 2].id * seen[k - 3].id)
+}
