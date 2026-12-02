@@ -1,0 +1,60 @@
+import "std/io"
+import "std/os"
+import "std/fs"
+import "std/mem"
+
+error Usage = "usage: day02 <input>"
+
+// Index of a color in the pattern roygbv, or 6 for anything else.
+func color(c u8) u64 {
+    colors := "roygbv"
+    for i in 0..colors.len {
+        if colors[i] == c {
+            return i
+        }
+    }
+    return 6
+}
+
+func main() !void {
+    mut room := [4]string{}
+    args := os.Args(room[..])
+    if args.len < 2 {
+        return error.Usage
+    }
+
+    mut sys := mem.NewSystem()
+    text := try fs.ReadAll(args[1], &sys)
+
+    // Only the color under the robot matters, so its place is kept mod 6.
+    // The next waypoint of a color is 1 to 6 steps ahead, never 0.
+    mut left := [6]u64{}
+    mut steps u64 = 0
+    mut at u64 = 0
+    mut total u64 = 0
+    for i in 0..text.len {
+        c := color(text[i])
+        if c < 6 {
+            total += (c + 11 - at) % 6 + 1
+            at = c
+            left[c] += 1
+            steps += 1
+        }
+    }
+    try io.Printf("{}\n", total)
+
+    // Rearranged, only how many of each color there are matters: take the
+    // color that is furthest away, 6 steps first, then 5, and so on.
+    at = 0
+    total = 0
+    for _ in 0..steps {
+        mut d u64 = 6
+        for left[(at + d) % 6] == 0 {
+            d -= 1
+        }
+        at = (at + d) % 6
+        left[at] -= 1
+        total += d
+    }
+    try io.Printf("{}\n", total)
+}
