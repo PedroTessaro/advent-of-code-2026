@@ -1,0 +1,81 @@
+import "std/io"
+import "std/os"
+import "std/fs"
+import "std/mem"
+
+error Usage = "usage: day03 <input>"
+error Empty = "the map is empty"
+
+func main() !void {
+    mut room := [4]string{}
+    args := os.Args(room[..])
+    if args.len < 2 {
+        return error.Usage
+    }
+
+    mut sys := mem.NewSystem()
+    text := try fs.ReadAll(args[1], &sys)
+
+    mut width u64 = 0
+    for width < text.len && text[width] != 10 {
+        width += 1
+    }
+    if width == 0 {
+        return error.Empty
+    }
+    // Each row is followed by a newline, except perhaps the last.
+    stride := width + 1
+    mut rows := text.len / stride
+    if text.len % stride == width {
+        rows += 1
+    }
+
+    // Two trees in one row are the top of a square whose side is the distance
+    // between them; the square is there if the bottom two are trees as well.
+    mut squares u64 = 0
+    for r in 0..rows {
+        top := r * stride
+        for a in 0..width {
+            if text[top + a] == 35 {
+                for b in a + 1..width {
+                    side := b - a
+                    if r + side < rows && text[top + b] == 35 {
+                        bottom := (r + side) * stride
+                        if text[bottom + a] == 35 && text[bottom + b] == 35 {
+                            squares += 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+    try io.Printf("{}\n", squares)
+
+    // At any angle, a square is one corner and the step (dx, dy) to the next;
+    // turning that step a quarter gives the other two. Of a square's four
+    // sides exactly one has dx > 0 and dy >= 0, so each is counted once.
+    w := i64(width)
+    h := i64(rows)
+    mut turned u64 = 0
+    for y in 0..h {
+        for x in 0..w {
+            if tree(text, stride, w, h, x, y) {
+                for dx in 1..w {
+                    for dy in 0..h {
+                        if tree(text, stride, w, h, x + dx, y + dy) && tree(text, stride, w, h, x + dx - dy, y + dy + dx) && tree(text, stride, w, h, x - dy, y + dx) {
+                            turned += 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+    try io.Printf("{}\n", turned)
+}
+
+func tree(text []u8, stride u64, w i64, h i64, x i64, y i64) bool {
+    if x < 0 || y < 0 || x >= w || y >= h {
+        return false
+    }
+    return text[u64(y) * stride + u64(x)] == 35
+}
