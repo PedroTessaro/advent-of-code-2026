@@ -1,0 +1,70 @@
+import "std/io"
+import "std/os"
+import "std/fs"
+import "std/mem"
+
+error Usage = "usage: day04 <input>"
+
+// The printer repeats p instructions, so p works when positions p apart never
+// disagree on a color. A question mark agrees with anything, so each group is
+// compared with its first known color: compared pair by pair, o?v would pass.
+func repeats(code []u8, p u64) bool {
+    for start in 0..p {
+        mut known u8 = 63
+        mut i := start
+        for i < code.len {
+            if code[i] != 63 {
+                if known == 63 {
+                    known = code[i]
+                } else if code[i] != known {
+                    return false
+                }
+            }
+            i += p
+        }
+    }
+    return true
+}
+
+func fewest(code []u8) u64 {
+    for p in 1..code.len {
+        if repeats(code, p) {
+            return p
+        }
+    }
+    return code.len
+}
+
+func main() !void {
+    mut room := [4]string{}
+    args := os.Args(room[..])
+    if args.len < 2 {
+        return error.Usage
+    }
+
+    mut sys := mem.NewSystem()
+    text := try fs.ReadAll(args[1], &sys)
+
+    mut total u64 = 0
+    mut start u64 = 0
+    for i in 0..text.len + 1 {
+        if i == text.len || text[i] == 10 {
+            if i > start {
+                total += fewest(text[start..i])
+            }
+            start = i + 1
+        }
+    }
+    try io.Printf("{}\n", total)
+
+    // The whole file is one barcode, cut by newlines that do not belong to it.
+    mut whole := mem.Alloc[u8](&sys, text.len) orelse return error.OutOfMemory
+    mut n u64 = 0
+    for i in 0..text.len {
+        if text[i] != 10 && text[i] != 13 {
+            whole[n] = text[i]
+            n += 1
+        }
+    }
+    try io.Printf("{}\n", fewest(whole[0..n]))
+}
